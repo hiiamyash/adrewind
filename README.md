@@ -129,7 +129,28 @@ The proxy can refuse out-of-scope writes before they reach the DC. Wire a policy
 - **Re-created objects get a new identity.** Undoing a *delete* re-adds the object from its before-image, but with a new `objectGUID`/`objectSID`. Use the AD Recycle Bin when original identity matters.
 - **State, not secrets.** Rollback can't un-issue a certificate, un-grant a TGT, or restore a password. Those are flagged per technique.
 
-This is **v0.1**: end-to-end tested against the built-in mock DC and unit-tested (see CI), but not yet validated against a production DC across the full tool matrix. See [`docs/STATUS.md`](docs/STATUS.md) for the honest maturity bar and the validation checklist.
+## Validated against a real DC
+
+Beyond the mock-DC unit tests, ADRewind is validated against a real **Samba AD**
+domain controller in Docker. One command:
+
+```bash
+./lab/run.sh        # builds a LAB.LOCAL DC, runs cmd/labvalidate against it
+```
+
+Latest run — **10/10**: machine-account creation, group-member grant and SPN set
+captured through the proxy and **rolled back with read-back confirmation on the real
+DC**; the `nTSecurityDescriptor` SD-flags control exercised against real AD; a
+DC-rejected write correctly recorded as `rejected`; journal hash chain intact.
+Transparent forwarding was also confirmed with **bloodyAD** — with the important
+caveat below. See [`lab/`](lab/) and [`docs/STATUS.md`](docs/STATUS.md).
+
+This is **v0.2**: unit-tested, mock-DC end-to-end tested, and validated against real
+Samba AD. The remaining gap before "production ready" is **capturing signed/sealed
+LDAP** (see limits above and `docs/STATUS.md`): tools that sign by default, such as
+bloodyAD, are forwarded correctly but tunnelled uncaptured, with a warning. Windows-AD
+validation of the attribute writes Samba blocks as "system" (RBCD, shadow creds) is
+also outstanding.
 
 ## Development
 

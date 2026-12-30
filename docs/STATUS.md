@@ -1,6 +1,24 @@
 # Project status — honest maturity bar
 
-**Current: v0.1 — working and tested, NOT yet production-validated.**
+**Current: v0.2 — validated against a real Samba AD DC. Signed-LDAP capture is the remaining gap.**
+
+## Real-DC validation (2026-12-30)
+
+Run it yourself: `./lab/run.sh` (a Samba `LAB.LOCAL` DC in Docker).
+
+- ✅ **10/10 checks pass** against real Samba AD via `cmd/labvalidate`: machine-account
+  creation (Add), group-member grant and SPN set (Modify), each **rolled back and
+  confirmed gone by reading the real DC**; `nTSecurityDescriptor` read with the
+  Microsoft SD-flags control; a DC-rejected write correctly recorded as `rejected`;
+  journal hash chain intact.
+- ✅ Transparent forwarding confirmed with a real third-party tool (**bloodyAD**):
+  its group-member and SPN writes reached the DC through the proxy.
+- ⚠️ **bloodyAD runs signed by default, so those writes were NOT captured** — the proxy
+  detected the non-plaintext stream, tunnelled it, and warned. This is limitation #2
+  below, now confirmed in practice rather than in theory.
+- ⚠️ Samba refuses `msDS-AllowedToActOnBehalfOfOtherIdentity` over LDAP
+  ("can only be modified as system"); the RBCD *attribute* modify therefore can't be
+  exercised on Samba (it works on Windows AD). ADRewind handled the rejection correctly.
 
 ## What is proven
 
@@ -16,13 +34,12 @@
 
 ## What is NOT yet done (do not claim "production ready" until these are green)
 
-1. **Validation against a real domain controller.** Everything so far runs against a
-   mock DC. Needed: a Samba AD or Windows Server lab, and a pass of each technique end
-   to end with the real tools:
-   - [ ] bloodyAD — RBCD, shadow credentials, SPN, DACL, UPN
-   - [ ] Certipy — AD CS ESC attribute writes
-   - [ ] Impacket (`ntlmrelayx` SOCKS, `addcomputer.py`, `dacledit.py`)
-   - [ ] PowerShell / `Set-ADObject`
+1. **Validation against a real domain controller.**
+   - [x] Samba AD lab (`lab/`), full capture→rollback→read-back loop, 10/10.
+   - [x] Transparent forwarding with a real tool (bloodyAD).
+   - [ ] Windows Server AD (to exercise RBCD/shadow-cred/UPN attribute writes Samba
+         blocks as "system").
+   - [ ] Capture (not just forwarding) with bloodyAD/Certipy/Impacket — blocked by #2.
 2. **Signed/sealed LDAP capture.** NTLM/Kerberos *sign & seal* and StartTLS currently
    turn off inspection (the proxy tunnels, uncaptured). Options to evaluate:
    terminating TLS on the listener, or recovering the SASL session key the way ldapx
