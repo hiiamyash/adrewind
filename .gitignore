@@ -1,0 +1,14 @@
+# Build output
+/adrewind
+/dist/
+*.exe
+
+# Engagement artifacts - never commit a real journal or key
+*.jsonl
+*.key
+!testdata/*.jsonl
+
+# Go
+*.test
+*.out
+coverage.*
