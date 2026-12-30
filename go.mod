@@ -10,5 +10,6 @@ require (
 require (
 	github.com/Azure/go-ntlmssp v0.1.1 // indirect
 	github.com/google/uuid v1.6.0 // indirect
-	golang.org/x/crypto v0.54.0 // indirect
+	golang.org/x/crypto v0.62.0 // indirect
+	golang.org/x/text v0.45.0 // indirect
 )

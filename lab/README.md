@@ -51,11 +51,19 @@ go run ./cmd/adrewind undo -dc ldap://127.0.0.1:13389 \
   -user 'Administrator@LAB.LOCAL' -password 'P@ssw0rd123!' -journal /tmp/eng.jsonl
 ```
 
-### Note on bloodyAD / signed LDAP
+### Signed LDAP (bloodyAD default) — now captured
 
-bloodyAD and most modern tools negotiate LDAP **signing/sealing** by default.
-Against those, the proxy detects the non-plaintext stream, **tunnels it
-untouched so the tool keeps working, and warns that changes are not being
-captured** — this is the documented limitation in the top-level README. Tools
-must use plaintext LDAP (simple bind, no sign/seal) for ADRewind to capture.
-Terminating the signed/TLS layer in the proxy is on the roadmap.
+bloodyAD and most modern tools negotiate NTLM **signing/sealing** by default.
+Give the proxy the bind account's credential and it passively decrypts that
+traffic, so signed writes are captured:
+
+```bash
+./lab/validate-sealed.sh
+```
+
+This starts the proxy with `-seal-password`, runs bloodyAD in its default
+signed mode through it, and shows both writes captured and rolled back,
+confirmed on the real DC (`PASS: signed writes captured and reverted`).
+
+Kerberos (AES) seal and StartTLS/LDAPS are still tunnelled uncaptured — see
+`docs/STATUS.md`.

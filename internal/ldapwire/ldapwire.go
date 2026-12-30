@@ -321,6 +321,42 @@ func ExtendedName(m *Message) string {
 	return strOf(m.Op.Children[0])
 }
 
+// SASLCredentials returns the SASL mechanism and credential blob of a
+// BindRequest that uses SASL authentication (auth choice [3]). ok is false
+// for a simple bind or a malformed request. The credential is the raw bytes
+// of the SASL token (for GSS-SPNEGO, a SPNEGO/NTLM blob).
+func SASLCredentials(m *Message) (mechanism string, credentials []byte, ok bool) {
+	if m.Tag != AppBindRequest || len(m.Op.Children) < 3 {
+		return "", nil, false
+	}
+	auth := m.Op.Children[2]
+	if auth.ClassType != ber.ClassContext || auth.Tag != 3 {
+		return "", nil, false
+	}
+	if len(auth.Children) < 1 {
+		return "", nil, false
+	}
+	mechanism = strOf(auth.Children[0])
+	if len(auth.Children) >= 2 {
+		credentials = bytesOf(auth.Children[1])
+	}
+	return mechanism, credentials, true
+}
+
+// ServerSASLCreds returns the serverSaslCreds field of a BindResponse, if
+// present (context tag [7] on the LDAPResult).
+func ServerSASLCreds(m *Message) []byte {
+	if m.Tag != AppBindResponse {
+		return nil
+	}
+	for _, ch := range m.Op.Children {
+		if ch.ClassType == ber.ClassContext && ch.Tag == 7 {
+			return bytesOf(ch)
+		}
+	}
+	return nil
+}
+
 // BindMechanism describes a BindRequest's authentication choice: "simple",
 // "sasl:<MECHANISM>", "sicily" (Microsoft NTLM negotiation) or "unknown".
 func BindMechanism(m *Message) string {

@@ -1,6 +1,20 @@
 # Project status — honest maturity bar
 
-**Current: v0.2 — validated against a real Samba AD DC. Signed-LDAP capture is the remaining gap.**
+**Current: v0.3 — validated against real Samba AD for plaintext AND NTLM-sealed traffic.**
+
+## NTLM sign/seal capture (2026-12-30)
+
+- ✅ `internal/ntlm` recovers the NTLMv2 session key from the observed AUTHENTICATE
+  message plus the operator's bind credential, derives the per-direction RC4 sealing
+  keys (MS-NLMP 3.4.5.2) and passively decrypts a copy of the sealed stream while
+  forwarding the original bytes verbatim.
+- ✅ Unit-tested by **decrypting a real captured bloodyAD session** (testdata) and
+  asserting the plaintext parses as LDAP, plus a seal→unseal round-trip across flag
+  combinations and an NT-hash known-answer vector.
+- ✅ `./lab/validate-sealed.sh`: bloodyAD in its **default signed mode** through the
+  proxy → both writes captured → rolled back → confirmed gone on the real DC.
+- Before-image is captured before the sealed write is forwarded, so rollback is
+  deterministic (fixed from an earlier forward-first ordering bug).
 
 ## Real-DC validation (2026-12-30)
 
@@ -40,11 +54,13 @@ Run it yourself: `./lab/run.sh` (a Samba `LAB.LOCAL` DC in Docker).
    - [ ] Windows Server AD (to exercise RBCD/shadow-cred/UPN attribute writes Samba
          blocks as "system").
    - [ ] Capture (not just forwarding) with bloodyAD/Certipy/Impacket — blocked by #2.
-2. **Signed/sealed LDAP capture.** NTLM/Kerberos *sign & seal* and StartTLS currently
-   turn off inspection (the proxy tunnels, uncaptured). Options to evaluate:
-   terminating TLS on the listener, or recovering the SASL session key the way ldapx
-   does, to decrypt and re-seal. Until then, document the plaintext-LDAP requirement
-   loudly (done in the README).
+2. **Signed/sealed LDAP capture.**
+   - [x] **NTLM sign & seal** — passive decryption with the operator's bind credential
+         (`-seal-password` / `-seal-nt-hash`). Validated with bloodyAD.
+   - [ ] **Kerberos (GSSAPI/AES) seal** — needs the target service's key (keytab); the
+         session key is inside the AP-REQ, not derivable from the user password alone.
+   - [ ] **StartTLS / LDAPS** — terminate TLS on the listener and re-originate to the
+         DC (a deliberate MITM; the client must trust the proxy cert or skip verify).
 3. **`nTSecurityDescriptor` round-trip on a real DC.** The SD control is sent, but the
    byte-for-byte restore of a security descriptor must be confirmed against AD, which
    canonicalises it (the rollback already treats SD as a canonicalised attribute).

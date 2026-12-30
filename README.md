@@ -124,7 +124,8 @@ The proxy can refuse out-of-scope writes before they reach the DC. Wire a policy
 
 ## Limits (read before relying on it)
 
-- **Inspection needs plaintext LDAP.** If a connection negotiates StartTLS or a SASL signing/sealing layer, ADRewind can no longer read the traffic. It **tunnels the rest untouched so your tool keeps working**, and warns that changes on that connection are not being captured. Run tools in a mode that uses plain LDAP (optionally with `-starttls` handled by the capture connection, not the data path) when you need capture. Kerberos/NTLM *sign & seal* is the common blocker; see the roadmap.
+- **NTLM sign & seal: captured, with the bind credential.** Most tools (bloodyAD, Impacket) negotiate NTLM signing/sealing by default. Give the proxy the bind account's password or NT hash (`-seal-password` / `-seal-password-env` / `-seal-nt-hash`) and it **passively decrypts that traffic** — recovering the session key from the observed NTLMSSP exchange — so signed writes are captured and rollable. It never alters the stream: the sealed bytes are forwarded verbatim and only a copy is decrypted. Without the credential, such a connection is tunnelled uncaptured, with a warning. Scope refusal (`AllowWrite`) is not available on a sealed connection.
+- **Kerberos seal and TLS are still opaque.** Kerberos (GSSAPI/AES) sealing and StartTLS/LDAPS are tunnelled uncaptured for now (Kerberos needs the service key; TLS needs listener termination — both on the roadmap).
 - **LDAP only.** Writes over SAMR/MS-RPC, DRSUAPI (DCSync), or direct SYSVOL file writes do not pass through an LDAP proxy and are out of scope by design.
 - **Re-created objects get a new identity.** Undoing a *delete* re-adds the object from its before-image, but with a new `objectGUID`/`objectSID`. Use the AD Recycle Bin when original identity matters.
 - **State, not secrets.** Rollback can't un-issue a certificate, un-grant a TGT, or restore a password. Those are flagged per technique.
@@ -145,12 +146,15 @@ DC-rejected write correctly recorded as `rejected`; journal hash chain intact.
 Transparent forwarding was also confirmed with **bloodyAD** — with the important
 caveat below. See [`lab/`](lab/) and [`docs/STATUS.md`](docs/STATUS.md).
 
-This is **v0.2**: unit-tested, mock-DC end-to-end tested, and validated against real
-Samba AD. The remaining gap before "production ready" is **capturing signed/sealed
-LDAP** (see limits above and `docs/STATUS.md`): tools that sign by default, such as
-bloodyAD, are forwarded correctly but tunnelled uncaptured, with a warning. Windows-AD
-validation of the attribute writes Samba blocks as "system" (RBCD, shadow creds) is
-also outstanding.
+Signed-LDAP capture is proven too: `./lab/validate-sealed.sh` drives **bloodyAD in its
+default (NTLM-signed) mode** through the proxy and shows the writes captured and rolled
+back, by passively decrypting the sealed stream with the bind credential.
+
+This is **v0.3**: unit-tested (including decryption of a real captured bloodyAD
+session), mock-DC end-to-end tested, and validated against real Samba AD for both
+plaintext and NTLM-sealed traffic. Remaining before "production ready": Kerberos (AES)
+seal and TLS termination, and Windows-AD validation of the attribute writes Samba
+blocks as "system" (RBCD, shadow creds). See [`docs/STATUS.md`](docs/STATUS.md).
 
 ## Development
 

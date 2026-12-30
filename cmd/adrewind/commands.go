@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/hiiamyash/adrewind/internal/directory"
 	"github.com/hiiamyash/adrewind/internal/journal"
+	"github.com/hiiamyash/adrewind/internal/ntlm"
 	"github.com/hiiamyash/adrewind/internal/proxy"
 	"github.com/hiiamyash/adrewind/internal/report"
 	"github.com/hiiamyash/adrewind/internal/rollback"
@@ -77,6 +79,29 @@ func (d *dirFlags) connect() (directory.Directory, error) {
 	return directory.Connect(d.config())
 }
 
+// buildSealCreds turns the seal flags into ntlm.Creds, or nil when none are
+// set. A password (flag or env) takes precedence over an NT hash.
+func buildSealCreds(pass, passEnv, hash string) (*ntlm.Creds, error) {
+	if passEnv != "" {
+		pass = os.Getenv(passEnv)
+	}
+	switch {
+	case pass != "":
+		c := ntlm.CredsFromPassword(pass)
+		return &c, nil
+	case hash != "":
+		raw, err := hex.DecodeString(strings.TrimSpace(hash))
+		if err != nil || len(raw) != 16 {
+			return nil, fmt.Errorf("%w: -seal-nt-hash must be 32 hex characters (16 bytes)", errUsage)
+		}
+		var h [16]byte
+		copy(h[:], raw)
+		c := ntlm.CredsFromNTHash(h)
+		return &c, nil
+	}
+	return nil, nil
+}
+
 func cmdProxy(args []string) error {
 	fs := flag.NewFlagSet("proxy", flag.ContinueOnError)
 	listen := fs.String("listen", "127.0.0.1:389", "local address to accept LDAP tools on")
@@ -85,9 +110,17 @@ func cmdProxy(args []string) error {
 	operator := fs.String("operator", "", "operator name, stamped on each change")
 	client := fs.String("client", "", "label for the attack tool/source (default: operator)")
 	noCapture := fs.Bool("no-capture", false, "do not open a capture connection (changes cannot be rolled back)")
+	sealPass := fs.String("seal-password", "", "bind account's password, to decrypt NTLM sign/seal traffic (prefer -seal-password-env)")
+	sealPassEnv := fs.String("seal-password-env", "", "env var holding the bind account's password for NTLM seal decryption")
+	sealHash := fs.String("seal-nt-hash", "", "bind account's NT hash (32 hex) to decrypt NTLM sign/seal traffic")
 	var df dirFlags
 	df.register(fs)
 	if err := parse(fs, args); err != nil {
+		return err
+	}
+
+	sealCreds, err := buildSealCreds(*sealPass, *sealPassEnv, *sealHash)
+	if err != nil {
 		return err
 	}
 
@@ -122,10 +155,15 @@ func cmdProxy(args []string) error {
 	}
 	p := &proxy.Proxy{
 		Listen: *listen, Target: target, Journal: j,
-		Capture: capture, Client: cl, Logf: logf,
+		Capture: capture, Client: cl, SealCreds: sealCreds, Logf: logf,
 	}
 	if err := p.Start(); err != nil {
 		return err
+	}
+	if sealCreds != nil {
+		logf("NTLM sign/seal decryption enabled for the bind account")
+	} else {
+		logf("NTLM sign/seal decryption OFF; signed connections will be tunnelled uncaptured (see -seal-password)")
 	}
 	logf("ADRewind proxy listening on %s, forwarding to %s", p.Addr(), target)
 	logf("journal: %s   (Ctrl-C to stop)", j.Path())
