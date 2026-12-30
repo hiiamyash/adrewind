@@ -12,6 +12,7 @@ import (
 	"cmp"
 	"fmt"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/go-ldap/ldap/v3"
@@ -55,7 +56,7 @@ func main() {
 	must("capture connect", err)
 	defer capture.Close()
 
-	j, err := journal.Open("/tmp/claude-1000/s/273078392052/scratchpad/lab.jsonl", journal.WithOperator("labvalidate"))
+	j, err := journal.Open(filepath.Join(os.TempDir(), "adrewind-lab.jsonl"), journal.WithOperator("labvalidate"))
 	must("journal open", err)
 
 	p := &proxy.Proxy{
