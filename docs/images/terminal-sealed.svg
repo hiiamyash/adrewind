@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="736" height="320" viewBox="0 0 736 320" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" role="img" aria-label="bloodyAD signed → captured → reverted terminal output">
+<rect width="736" height="320" rx="10" fill="#0b1020" stroke="#1e293b"/>
+<rect width="736" height="36" rx="10" fill="#111a33"/>
+<rect y="26" width="100%" height="10" fill="#111a33"/>
+<circle cx="20" cy="18" r="6" fill="#ef4444"/>
+<circle cx="40" cy="18" r="6" fill="#eab308"/>
+<circle cx="60" cy="18" r="6" fill="#22c55e"/>
+<text x="368.0" y="23" fill="#94a3b8" font-size="12" text-anchor="middle">bloodyAD signed → captured → reverted</text>
+<text x="16" y="58" fill="#64748b" font-size="13" xml:space="preserve">$ ./lab/validate-sealed.sh</text>
+<text x="16" y="78" fill="#cbd5e1" font-size="13" xml:space="preserve">[seal] starting proxy with NTLM seal decryption</text>
+<text x="16" y="98" fill="#cbd5e1" font-size="13" xml:space="preserve">[seal] bloodyAD (DEFAULT = signed) through the proxy</text>
+<text x="16" y="118" fill="#4ade80" font-size="13" xml:space="preserve">[+] sv added to sg</text>
+<text x="16" y="138" fill="#4ade80" font-size="13" xml:space="preserve">[+] sv&#x27;s servicePrincipalName has been updated</text>
+<text x="16" y="158" fill="#cbd5e1" font-size="13" xml:space="preserve">[seal] captured 2 signed writes (expect 2)</text>
+<text x="16" y="178" fill="#cbd5e1" font-size="13" xml:space="preserve">[seal] rolling back</text>
+<text x="16" y="198" fill="#cbd5e1" font-size="13" xml:space="preserve">CHANGE      OUTCOME   DN                              DETAIL</text>
+<text x="16" y="218" fill="#4ade80" font-size="13" xml:space="preserve">C-df68069e  reverted  CN=sv,CN=Users,DC=lab,DC=local  read-back matches the before-image</text>
+<text x="16" y="238" fill="#4ade80" font-size="13" xml:space="preserve">C-461560c3  reverted  CN=sg,CN=Users,DC=lab,DC=local  read-back matches the before-image</text>
+<text x="16" y="258" fill="#cbd5e1" font-size="13" xml:space="preserve">[seal] after rollback: group members=0 spn=0 (expect 0 0)</text>
+<text x="16" y="278" fill="#4ade80" font-size="13" xml:space="preserve">PASS: signed writes captured and reverted</text>
+</svg>

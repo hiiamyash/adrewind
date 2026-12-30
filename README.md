@@ -4,21 +4,11 @@
 
 Red-team and pentest tools are good at recording what you *did* to Active Directory. Almost none check that you *undid* it. At the end of an engagement the RBCD delegation you set, the shadow-credential key you added, the SPN you planted and the ACE you wrote are all still there, and cleanup is a spreadsheet and a good memory. ADRewind makes the cleanup a property of the tooling instead of the operator.
 
-```
-tool (bloodyAD / Certipy / Impacket / PowerShell)
-        │  ldap://127.0.0.1:389
-        ▼
-┌───────────────────────┐     reads before-image
-│      ADRewind         │──────────────────────────► Domain Controller
-│   intercepting proxy  │◄─────────────────────────   (ldap / ldaps)
-└───────────────────────┘     forwards write verbatim
-        │
-        ▼
-  hash-chained journal  ──►  adrewind undo  ──►  read-back verified rollback
-  (optionally encrypted)     adrewind report ──► client-ready deliverable
-```
+![ADRewind architecture](docs/images/architecture.svg)
 
 > ⚠️ **Authorized testing only.** Point ADRewind at a directory you have written permission to test. Rollback restores *directory state*; it does **not** revoke Kerberos tickets, certificates or passwords an attack already obtained. Those are called out per technique and must be handled with the client.
+
+![Lifecycle of one change](docs/images/flow.svg)
 
 ---
 
@@ -66,17 +56,7 @@ adrewind selftest
 
 This spins up an **in-process mock domain controller**, runs the proxy in front of it, drives a real RBCD write through the proxy with an LDAP client, rolls it back, and confirms by read-back that the directory is restored — then confirms tamper-detection on the journal. It exits non-zero on any failure, so CI and a sceptical reviewer can both trust it.
 
-```
-ADRewind self-test (mock DC, no network)
-  1. mock DC up at ldap://127.0.0.1:43725
-  2. proxy up at 127.0.0.1:41835
-  3. RBCD write applied through the proxy and recorded
-  4. journal intact: 1 applied change, classified as "RBCD ...", before-image captured
-  5. rollback reverted the change; read-back confirms the attribute is gone
-  6. engagement is clean; tamper detection works
-
-PASS: proxy captured the attack, rollback restored the directory, journal verified.
-```
+![adrewind selftest output](docs/images/terminal-selftest.svg)
 
 ## Use it on a real engagement
 
@@ -143,12 +123,15 @@ Latest run — **10/10**: machine-account creation, group-member grant and SPN s
 captured through the proxy and **rolled back with read-back confirmation on the real
 DC**; the `nTSecurityDescriptor` SD-flags control exercised against real AD; a
 DC-rejected write correctly recorded as `rejected`; journal hash chain intact.
-Transparent forwarding was also confirmed with **bloodyAD** — with the important
-caveat below. See [`lab/`](lab/) and [`docs/STATUS.md`](docs/STATUS.md).
+See [`lab/`](lab/) and [`docs/STATUS.md`](docs/STATUS.md).
+
+![real-DC validation output](docs/images/terminal-validate.svg)
 
 Signed-LDAP capture is proven too: `./lab/validate-sealed.sh` drives **bloodyAD in its
 default (NTLM-signed) mode** through the proxy and shows the writes captured and rolled
 back, by passively decrypting the sealed stream with the bind credential.
+
+![bloodyAD signed traffic captured and reverted](docs/images/terminal-sealed.svg)
 
 This is **v0.3**: unit-tested (including decryption of a real captured bloodyAD
 session), mock-DC end-to-end tested, and validated against real Samba AD for both
