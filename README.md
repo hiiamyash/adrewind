@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/images/logo.svg" alt="ADRewind" width="620">
+</p>
+
 # ADRewind
 
 **An intercepting LDAP proxy that records every Active Directory write an attack tool makes — with the exact value it overwrote — and later undoes those writes, proving each one is undone by reading it back from the directory.**
